@@ -1,0 +1,8 @@
+flutter_launcher_icons:
+  android: false
+  ios: false
+  image_path: "assets/brand/icon-1024.png"
+  windows:
+    generate: true
+    image_path: "assets/brand/icon-1024.png"
+    icon_size: 256

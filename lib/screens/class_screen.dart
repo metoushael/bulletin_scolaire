@@ -92,18 +92,20 @@ class _StudentRow extends StatelessWidget {
       if (s.permNo.isNotEmpty) 'N° perm. ${s.permNo}',
     ].join('  ·  ');
     return Container(
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: kRule)),
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: kLow,
+        borderRadius: BorderRadius.circular(kRadiusMd),
       ),
       child: ListTile(
-        dense: true,
-        contentPadding: EdgeInsets.zero,
-        leading: SizedBox(
-          width: 30,
-          child: Text('$n', style: const TextStyle(fontWeight: FontWeight.bold)),
-        ),
-        title: Text(s.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-        subtitle: details.isEmpty ? null : Text(details),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+        leading: InitialsAvatar(s.name, n - 1),
+        title: Text(s.name,
+            style: kBody.copyWith(fontSize: 15, fontWeight: FontWeight.w700)),
+        subtitle: details.isEmpty
+            ? Text('Élève n° $n', style: kBody.copyWith(fontSize: 12, color: kInkVar))
+            : Text('N° $n  ·  $details',
+                style: kBody.copyWith(fontSize: 12, color: kInkVar)),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -146,6 +148,8 @@ Future<void> showStudentDialog(BuildContext context, {Student? student}) async {
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setS) => AlertDialog(
+      backgroundColor: kCard,
+      surfaceTintColor: Colors.transparent,
         title: Text(student == null ? 'Nouvel élève' : "Modifier l'élève"),
         content: SizedBox(
           width: 420,
@@ -227,11 +231,13 @@ Future<void> showBulkDialog(BuildContext context) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
+      backgroundColor: kCard,
+      surfaceTintColor: Colors.transparent,
       title: const Text('Ajouter une liste d\'élèves'),
       content: SizedBox(
         width: 460,
         child: Column(
-          mainAxisSize: .min,
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(

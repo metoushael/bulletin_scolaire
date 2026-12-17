@@ -10,7 +10,7 @@ class MarksScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final active = app.courses.where((c) => c.active).toList();
     final ids = [...active.map((c) => c.id), kConduct];
-    if (!ids.contains(app.selectedCourse)) app.selectCourse(ids.first);
+    if (!ids.contains(app.selectedCourse)) app.selectedCourse = ids.first;
     final isConduct = app.selectedCourse == kConduct;
     final course = isConduct
         ? null
@@ -31,20 +31,34 @@ class MarksScreen extends StatelessWidget {
           children: [
             SizedBox(
               width: 340,
-              child: DropdownButton<String>(
+              child: Container(
+                decoration: BoxDecoration(
+                  color: kLow,
+                  borderRadius: BorderRadius.circular(kRadius),
+                  border: Border.all(color: kOutlineVar),
+                ),
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
                 isExpanded: true,
+                borderRadius: BorderRadius.circular(kRadius),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
                 value: app.selectedCourse,
                 items: [
                   for (final c in active)
-                    DropdownMenuItem(value: c.id,
-                        child: Text('${c.name}  (max. ${c.max})')),
-                  const DropdownMenuItem(value: kConduct,
-                      child: Text('Conduite  (max. 100)')),
+                    DropdownMenuItem(
+                        value: c.id, child: Text('${c.name}  (max. ${c.max})')),
+                  const DropdownMenuItem(
+                      value: kConduct, child: Text('Conduite  (max. 100)')),
                 ],
                 onChanged: (v) {
-                  if (v != null) app.selectCourse(v);
+                  if (v != null) {
+                    app.selectedCourse = v;
+                    app.changed();
+                  }
                 },
-              ),
+              ))),
+
             ),
             if (course != null)
               SettingField(
@@ -64,19 +78,22 @@ class MarksScreen extends StatelessWidget {
       if (app.students.isEmpty)
         const Panel(
           title: 'Élèves',
-          child: Text("Ajoutez d'abord les élèves dans l'onglet Classe."),
+          child: Text(
+              "Ajoutez d'abord les élèves dans l'onglet Classe."),
         )
       else
         Container(
+          clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
-            color: Colors.white,
-            border: Border.all(color: kRule),
+            color: kCard,
+            borderRadius: BorderRadius.circular(kRadiusLg),
+            boxShadow: kSoftShadow,
           ),
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Table(
               defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-              border: TableBorder.all(color: kRule),
+              border: TableBorder.all(color: kOutlineVar),
               columnWidths: <int, TableColumnWidth>{
                 0: const FixedColumnWidth(36),
                 1: const FixedColumnWidth(210),
@@ -85,7 +102,7 @@ class MarksScreen extends StatelessWidget {
               },
               children: [
                 TableRow(
-                  decoration: const BoxDecoration(color: kHead),
+                  decoration: const BoxDecoration(color: kContainer),
                   children: [
                     _txt('N°', bold: true),
                     _txt('Noms et post-noms', bold: true, left: true),
@@ -93,7 +110,7 @@ class MarksScreen extends StatelessWidget {
                   ],
                 ),
                 TableRow(
-                  decoration: const BoxDecoration(color: Color(0xFFF0EEE6)),
+                  decoration: const BoxDecoration(color: kLow),
                   children: [
                     _txt(''),
                     _txt('Maxima', left: true),
@@ -170,12 +187,8 @@ class _MarkCellState extends State<_MarkCell> {
   @override
   void initState() {
     super.initState();
-    // Charger la valeur depuis le cache ou directement de la BDD
-    final cachedRow = app.getCachedRow(widget.courseId, widget.studentId);
-    final val = cachedRow != null && cachedRow.length > widget.dataIdx
-        ? cachedRow[widget.dataIdx]
-        : null;
-    c = TextEditingController(text: fmt(val));
+    final v = app.rowOf(widget.courseId, widget.studentId)[widget.dataIdx];
+    c = TextEditingController(text: fmt(v));
   }
 
   @override
@@ -202,8 +215,12 @@ class _MarkCellState extends State<_MarkCell> {
   @override
   Widget build(BuildContext context) {
     final red = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(2),
-      borderSide: const BorderSide(color: Colors.red, width: 1.5),
+      borderRadius: BorderRadius.circular(10),
+      borderSide: const BorderSide(color: kError, width: 1.6),
+    );
+    final normal = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10),
+      borderSide: const BorderSide(color: kOutlineVar),
     );
     return SizedBox(
       height: 38,
@@ -211,12 +228,18 @@ class _MarkCellState extends State<_MarkCell> {
         controller: c,
         textAlign: TextAlign.center,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        style: kHeadline.copyWith(fontSize: 15, fontWeight: FontWeight.w500),
         decoration: InputDecoration(
           isDense: true,
+          filled: true,
+          fillColor: kLow,
           contentPadding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(2)),
-          enabledBorder: bad ? red : null,
-          focusedBorder: bad ? red : null,
+          border: normal,
+          enabledBorder: bad ? red : normal,
+          focusedBorder: bad
+              ? red
+              : normal.copyWith(
+                  borderSide: const BorderSide(color: kPrimary, width: 1.6)),
         ),
         onChanged: _onChanged,
       ),

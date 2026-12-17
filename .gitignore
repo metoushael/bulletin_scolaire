@@ -6,5 +6,5 @@ build/
 pubspec.lock
 .idea/
 *.iml
-*.db              # Fichiers SQLite
-*.json            # Sauvegardes JSON (ne pas versionner)
+*.db
+bulletin_scolaire_backup_*.json

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
@@ -35,7 +36,7 @@ class SettingsScreen extends StatelessWidget {
             for (final c in app.courses)
               Container(
                 decoration: const BoxDecoration(
-                  border: Border(bottom: BorderSide(color: kRule)),
+                  border: Border(bottom: BorderSide(color: kOutlineVar)),
                 ),
                 child: ListTile(
                   dense: true,
@@ -84,9 +85,9 @@ class SettingsScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Les données sont enregistrées en base SQLite sur cet appareil. '
-              'Pour les transférer d\'un appareil à l\'autre, exportez ou importez '
-              'un fichier JSON.',
+              'Les données sont enregistrées sur cet appareil. Pour les transférer '
+              "d'un appareil à l'autre, exportez ou importez un fichier, "
+              'ou copiez la sauvegarde puis collez-la sur l\'autre appareil.',
               style: TextStyle(color: Colors.black54),
             ),
             const SizedBox(height: 12),
@@ -94,18 +95,20 @@ class SettingsScreen extends StatelessWidget {
               spacing: 10,
               runSpacing: 10,
               children: [
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    await saveBackupFile(context);
-                  },
-                  icon: const Icon(Icons.save_as_outlined, size: 18),
-                  label: const Text('Exporter le fichier'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () => loadBackupFile(context),
-                  icon: const Icon(Icons.folder_open_outlined, size: 18),
-                  label: const Text('Importer le fichier'),
-                ),
+                if (!kIsWeb)
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      await saveBackupFile(context);
+                    },
+                    icon: const Icon(Icons.save_as_outlined, size: 18),
+                    label: const Text('Exporter le fichier'),
+                  ),
+                if (!kIsWeb)
+                  OutlinedButton.icon(
+                    onPressed: () => loadBackupFile(context),
+                    icon: const Icon(Icons.folder_open_outlined, size: 18),
+                    label: const Text('Importer le fichier'),
+                  ),
                 OutlinedButton.icon(
                   onPressed: () async {
                     // Copier aussi vers presse-papiers
@@ -146,13 +149,19 @@ class SettingsScreen extends StatelessWidget {
   }
 }
 
-/// Sauvegarder les données dans un fichier JSON sur le stockage externe.
+/// Dossier des sauvegardes : stockage externe sur Android, Documents ailleurs.
+Future<Directory> _backupDir() async {
+  if (Platform.isAndroid) {
+    final ext = await getExternalStorageDirectory();
+    if (ext != null) return ext;
+  }
+  return getApplicationDocumentsDirectory();
+}
+
+/// Sauvegarder les données dans un fichier JSON.
 Future<void> saveBackupFile(BuildContext context) async {
   try {
-    final dir = await getExternalStorageDirectory();
-    final fallbackDir = await getApplicationDocumentsDirectory();
-    // Utiliser External si disponible, sinon Documents
-    final targetDir = dir ?? fallbackDir;
+    final targetDir = await _backupDir();
     final timestamp = DateTime.now().millisecondsSinceEpoch;
     final file = File('${targetDir.path}/bulletin_scolaire_backup_$timestamp.json');
     final data = await app.exportJson();
@@ -176,9 +185,7 @@ Future<void> saveBackupFile(BuildContext context) async {
 /// Charger les données depuis un fichier JSON.
 Future<void> loadBackupFile(BuildContext context) async {
   try {
-    final dir = await getExternalStorageDirectory();
-    final fallbackDir = await getApplicationDocumentsDirectory();
-    final targetDir = dir ?? fallbackDir;
+    final targetDir = await _backupDir();
     final files = await targetDir.list().toList();
     final backupFiles = files
         .whereType<File>()
@@ -197,6 +204,8 @@ Future<void> loadBackupFile(BuildContext context) async {
     final chosen = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
+      backgroundColor: kCard,
+      surfaceTintColor: Colors.transparent,
         title: const Text('Choisir une sauvegarde'),
         content: SizedBox(
           width: 400,
@@ -206,7 +215,7 @@ Future<void> loadBackupFile(BuildContext context) async {
               for (final f in backupFiles)
                 ListTile(
                   leading: const Icon(Icons.insert_drive_file),
-                  title: Text(f.path.split('/').last),
+                  title: Text(f.path.split(Platform.pathSeparator).last),
                   subtitle: Text(f.statSync().modified.toString().split('.')[0]),
                   onTap: () => Navigator.pop(ctx, f.path),
                 ),
@@ -262,6 +271,8 @@ Future<void> _restoreDialog(BuildContext context) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
+      backgroundColor: kCard,
+      surfaceTintColor: Colors.transparent,
       title: const Text('Restaurer une sauvegarde'),
       content: SizedBox(
         width: 460,
@@ -303,6 +314,8 @@ Future<void> _courseDialog(BuildContext context, {Course? course}) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
+      backgroundColor: kCard,
+      surfaceTintColor: Colors.transparent,
       title: Text(course == null ? 'Nouveau cours' : 'Modifier le cours'),
       content: SizedBox(
         width: 380,

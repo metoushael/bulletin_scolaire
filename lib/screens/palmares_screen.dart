@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models.dart';
+import '../pdf_service.dart';
 import '../widgets.dart';
 import 'pdf_screen.dart';
 
@@ -15,16 +16,18 @@ class PalmaresScreen extends StatelessWidget {
 
     return PageBody(children: [
       const PageTitle('Palmarès',
-          sub: "Classement de fin d'année selon le total général."),
+          sub: 'Classement de fin d\'année selon le total général.'),
       Align(
         alignment: Alignment.centerLeft,
         child: FilledButton.icon(
           onPressed: rows.isEmpty
               ? null
-              : () => openPdf(context,
-                  'Palmarès - ${app.info.className}',
-                  'palmares_${app.info.className}.pdf',
-                  () => buildPalmaresPdf(app)),
+              : () => openPdf(
+                    context,
+                    'Palmarès - ${app.info.className}',
+                    'palmares_${app.info.className}.pdf',
+                    () => buildPalmaresPdf(app),
+                  ),
           icon: const Icon(Icons.print_outlined),
           label: const Text('Fiche de proclamation (PDF)'),
         ),
@@ -33,8 +36,8 @@ class PalmaresScreen extends StatelessWidget {
       Panel(
         title: 'Statistiques',
         child: Wrap(
-          spacing: 28,
-          runSpacing: 8,
+          spacing: 12,
+          runSpacing: 12,
           children: [
             _stat('Inscrits', app.students.length),
             _stat('Participants', rows.length),
@@ -48,14 +51,15 @@ class PalmaresScreen extends StatelessWidget {
       if (rows.isEmpty)
         const Panel(
           title: 'Classement',
-          child:
-              Text('Le classement apparaîtra dès que des cotes seront saisies.'),
+          child: Text('Le classement apparaîtra dès que des cotes seront saisies.'),
         )
       else
         Container(
+          clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
-            color: Colors.white,
-            border: Border.all(color: kRule),
+            color: kCard,
+            borderRadius: BorderRadius.circular(kRadiusLg),
+            boxShadow: kSoftShadow,
           ),
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -85,13 +89,32 @@ class PalmaresScreen extends StatelessWidget {
     ]);
   }
 
-  Widget _stat(String label, int v) => Column(
+  Widget _stat(String label, int v) {
+    const tints = {
+      'Inscrits': [kLavender, kOnLavender],
+      'Participants': [kBlush, kOnBlush],
+      'Réussites': [kOliveContainer, Color(0xFF171E00)],
+      'Échecs': [kTerraContainer, Color(0xFF341104)],
+      'Abandons': [kSand, kOnSand],
+    };
+    final c = tints[label] ?? const [kContainer, kInk];
+    return Container(
+      width: 150,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: c[0],
+        borderRadius: BorderRadius.circular(kRadiusLg),
+      ),
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('$v',
-              style: kSerif.copyWith(
-                  fontSize: 24, fontWeight: FontWeight.bold, color: kNavy)),
-          Text(label, style: const TextStyle(color: Colors.black54)),
+          Text('$v', style: kHeadline.copyWith(fontSize: 32, color: c[1])),
+          const SizedBox(height: 2),
+          Text(label,
+              style: kBody.copyWith(
+                  fontSize: 13, fontWeight: FontWeight.w600, color: c[1])),
         ],
-      );
+      ),
+    );
+  }
 }

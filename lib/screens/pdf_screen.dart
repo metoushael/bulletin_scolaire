@@ -3,6 +3,8 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 
+import '../widgets.dart';
+
 class PdfScreen extends StatelessWidget {
   final String title;
   final String fileName;
@@ -18,7 +20,12 @@ class PdfScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AppBar(
+        backgroundColor: kBg,
+        foregroundColor: kInk,
+        surfaceTintColor: Colors.transparent,
+        title: Text(title, style: kHeadline.copyWith(fontSize: 20)),
+      ),
       body: PdfPreview(
         build: (format) => builder(),
         pdfFileName: fileName,
