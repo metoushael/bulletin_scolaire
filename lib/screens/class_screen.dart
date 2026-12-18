@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../excel_import.dart';
 import '../models.dart';
 import '../widgets.dart';
 
@@ -28,6 +29,72 @@ class ClassScreen extends StatelessWidget {
     return PageBody(children: [
       const PageTitle('Classe et élèves',
           sub: 'Renseignements repris sur chaque bulletin.'),
+      Panel(
+        title: 'Classes',
+        action: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            OutlinedButton.icon(
+              onPressed: () => importExcelFlow(context),
+              icon: const Icon(Icons.upload_file_outlined, size: 18),
+              label: const Text('Importer depuis Excel'),
+            ),
+            FilledButton.icon(
+              onPressed: () => showAddClassDialog(context),
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text('Nouvelle classe'),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final c in app.classes)
+                  ChoiceChip(
+                    showCheckmark: false,
+                    selected: c.id == app.activeId,
+                    onSelected: (_) => app.switchClass(c.id),
+                    selectedColor: kAmber,
+                    backgroundColor: kContainer,
+                    side: BorderSide.none,
+                    shape: const StadiumBorder(),
+                    label: Text(
+                      '${c.info.className}  ·  ${c.students.length} élèves',
+                      style: kBody.copyWith(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: c.id == app.activeId ? kOnAmber : kInk,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            if (app.classes.length > 1)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: TextButton.icon(
+                  onPressed: () async {
+                    final ok = await confirmDialog(
+                      context,
+                      'Supprimer cette classe ?',
+                      'La classe « ${app.info.className} », ses élèves et ses cotes seront supprimés. Les autres classes ne sont pas touchées.',
+                      ok: 'Supprimer',
+                    );
+                    if (ok) app.deleteCurrentClass();
+                  },
+                  icon: const Icon(Icons.delete_outline, size: 18),
+                  label: Text('Supprimer la classe « ${app.info.className} »'),
+                ),
+              ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 16),
       Panel(
         title: 'Renseignements généraux',
         child: Wrap(
@@ -278,4 +345,108 @@ Future<void> showBulkDialog(BuildContext context) async {
   }
   app.sortStudents();
   app.changed();
+}
+
+Future<void> showAddClassDialog(BuildContext context) async {
+  final name = TextEditingController();
+  final title = TextEditingController();
+  var source = 'hp';
+
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setS) => AlertDialog(
+        backgroundColor: kCard,
+        surfaceTintColor: Colors.transparent,
+        title: Text('Nouvelle classe', style: kHeadline.copyWith(fontSize: 22)),
+        content: SizedBox(
+          width: 440,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(
+                  controller: name,
+                  decoration: inputDeco('Nom de la classe', hint: '3ème HP'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: title,
+                  textCapitalization: TextCapitalization.characters,
+                  decoration: inputDeco('Intitulé sur le bulletin',
+                      hint: '3ème ANNEE HUMANITES PEDAGOGIE GENERALE'),
+                ),
+                const SizedBox(height: 16),
+                Text('Cours de la classe',
+                    style: kBody.copyWith(fontWeight: FontWeight.w600)),
+                const SizedBox(height: 6),
+                Container(
+                  decoration: BoxDecoration(
+                    color: kLow,
+                    borderRadius: BorderRadius.circular(kRadius),
+                    border: Border.all(color: kOutlineVar),
+                  ),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<String>(
+                      isExpanded: true,
+                      value: source,
+                      borderRadius: BorderRadius.circular(kRadius),
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      items: [
+                        const DropdownMenuItem(
+                            value: 'hp', child: Text('Modèle HP (cours de ton Excel)')),
+                        for (final c in app.classes)
+                          DropdownMenuItem(
+                            value: 'copy:${c.id}',
+                            child: Text('Copier les cours de « ${c.info.className} »'),
+                          ),
+                        const DropdownMenuItem(
+                            value: 'empty', child: Text('Aucun cours (je les ajouterai)')),
+                      ],
+                      onChanged: (v) => setS(() => source = v ?? source),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  "Les cours se modifient ensuite dans Réglages. L'export vers l'Excel de l'école ne reprend que les cours du modèle HP.",
+                  style: kBody.copyWith(fontSize: 12, color: kInkVar),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Annuler')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Créer')),
+        ],
+      ),
+    ),
+  );
+
+  final n = name.text.trim();
+  if (ok != true || n.isEmpty) return;
+  List<Course> courses;
+  if (source == 'hp') {
+    courses = defaultCourses();
+  } else if (source == 'empty') {
+    courses = [];
+  } else {
+    final id = source.substring(5);
+    final src = app.classes.firstWhere((c) => c.id == id);
+    courses = [
+      for (final c in src.courses)
+        Course(id: c.id, name: c.name, max: c.max, active: c.active),
+    ];
+  }
+  app.addClass(
+    name: n,
+    title: title.text.trim().isEmpty ? n.toUpperCase() : title.text.trim(),
+    courses: courses,
+  );
 }

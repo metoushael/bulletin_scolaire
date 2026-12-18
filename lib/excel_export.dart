@@ -8,7 +8,7 @@ import 'package:xml/xml.dart';
 import 'models.dart';
 
 /// Correspondance cours de l'application -> feuille du classeur modèle de l'école.
-const Map<String, String> _sheetOf = {
+const Map<String, String> kSheetOf = {
   'religion': 'Religion',
   'ev': 'Ev',
   'ecm': 'Ecm',
@@ -34,7 +34,7 @@ const Map<String, String> _sheetOf = {
 };
 
 /// Colonnes de saisie des fiches de cotes : P1, P2, Ex1, P3, P4, Ex2.
-const List<String> _dataCols = ['D', 'E', 'F', 'H', 'I', 'J'];
+const List<String> kDataCols = ['D', 'E', 'F', 'H', 'I', 'J'];
 
 int _colNum(String c) {
   var n = 0;
@@ -190,7 +190,7 @@ Future<Uint8List> buildFilledWorkbook(AppState a) async {
   }
 
   // 2) Fiches de cotes
-  _sheetOf.forEach((cid, name) {
+  kSheetOf.forEach((cid, name) {
     final sh = sheet(name);
     if (cid != kConduct) sh.setText('I8', teacherOf[cid]);
     final byStudent = a.marks[cid] ?? const <String, List<double?>>{};
@@ -198,7 +198,7 @@ Future<Uint8List> buildFilledWorkbook(AppState a) async {
       final s = i < students.length ? students[i] : null;
       final row = s == null ? null : byStudent[s.id];
       for (var k = 0; k < 6; k++) {
-        sh.setNum('${_dataCols[k]}${13 + i}', row?[k]);
+        sh.setNum('${kDataCols[k]}${13 + i}', row?[k]);
       }
     }
   });

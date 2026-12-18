@@ -138,7 +138,21 @@ class Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<Shell> {
-  int index = 0;
+  int get index => navIndex.value;
+
+  @override
+  void initState() {
+    super.initState();
+    navIndex.addListener(_onNav);
+  }
+
+  void _onNav() => setState(() {});
+
+  @override
+  void dispose() {
+    navIndex.removeListener(_onNav);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -158,7 +172,7 @@ class _ShellState extends State<Shell> {
             backgroundColor: kBg,
             body: Row(
               children: [
-                _Sidebar(index: index, onSelect: (i) => setState(() => index = i)),
+                _Sidebar(index: index, onSelect: (i) => navIndex.value = i),
                 Expanded(child: SafeArea(child: pages[index])),
               ],
             ),
@@ -177,7 +191,7 @@ class _ShellState extends State<Shell> {
             ),
           ),
           bottomNavigationBar: _FloatingBar(
-              index: index, onSelect: (i) => setState(() => index = i)),
+              index: index, onSelect: (i) => navIndex.value = i),
         );
       },
     );

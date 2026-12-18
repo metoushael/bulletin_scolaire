@@ -1,12 +1,16 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../models.dart';
+import '../share_service.dart';
 import '../widgets.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -121,6 +125,21 @@ class SettingsScreen extends StatelessWidget {
                   },
                   icon: const Icon(Icons.copy_all_outlined, size: 18),
                   label: const Text('Copier le backup'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final data = await app.exportJson();
+                    if (!context.mounted) return;
+                    await shareBytes(
+                      context,
+                      Uint8List.fromList(utf8.encode(data)),
+                      'BSchool_sauvegarde.json',
+                      'application/json',
+                      text: 'Sauvegarde BSchool',
+                    );
+                  },
+                  icon: const Icon(Icons.share_outlined, size: 18),
+                  label: const Text('Partager la sauvegarde'),
                 ),
                 OutlinedButton.icon(
                   onPressed: () => _restoreDialog(context),

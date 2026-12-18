@@ -47,9 +47,13 @@ class MarksScreen extends StatelessWidget {
                 items: [
                   for (final c in active)
                     DropdownMenuItem(
-                        value: c.id, child: Text('${c.name}  (max. ${c.max})')),
+                        value: c.id,
+                        child: Text(
+                            '${c.name}  (max. ${c.max})  ·  ${Check.course(app, c.id).percent} %')),
                   const DropdownMenuItem(
-                      value: kConduct, child: Text('Conduite  (max. 100)')),
+                      value: kConduct,
+                      child: Text(
+                          'Conduite  (max. 100)  ·  ${Check.course(app, kConduct).percent} %')),
                 ],
                 onChanged: (v) {
                   if (v != null) {
@@ -74,6 +78,10 @@ class MarksScreen extends StatelessWidget {
           ],
         ),
       ),
+      if (app.students.isNotEmpty) ...[
+        const SizedBox(height: 16),
+        _ProgressCard(courseId: app.selectedCourse),
+      ],
       const SizedBox(height: 16),
       if (app.students.isEmpty)
         const Panel(
@@ -242,6 +250,87 @@ class _MarkCellState extends State<_MarkCell> {
                   borderSide: const BorderSide(color: kPrimary, width: 1.6)),
         ),
         onChanged: _onChanged,
+      ),
+    );
+  }
+}
+
+/// Avancement de la saisie d'un cours, avec la liste des cotes manquantes.
+class _ProgressCard extends StatelessWidget {
+  final String courseId;
+  const _ProgressCard({required this.courseId});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Check.course(app, courseId);
+    final lines = <String>[];
+    for (final s in app.students) {
+      final m = Check.missingLabels(app, courseId, s);
+      if (m.isNotEmpty) lines.add('${s.name} : ${m.join(', ')}');
+    }
+    final done = c.missing == 0;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: done ? kOliveContainer : kCard,
+        borderRadius: BorderRadius.circular(kRadiusLg),
+        boxShadow: kSoftShadow,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(done ? Icons.check_circle_outline : Icons.pending_actions_outlined,
+                  color: done ? kOlive : kPrimary),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  done
+                      ? 'Toutes les cotes de ce cours sont saisies'
+                      : '${c.filled} cotes saisies sur ${c.total}',
+                  style: kBody.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(9999),
+            child: LinearProgressIndicator(
+              value: c.ratio,
+              minHeight: 8,
+              backgroundColor: kContainer,
+              color: done ? kOlive : kAmber,
+            ),
+          ),
+          if (!done)
+            Theme(
+              data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+              child: ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                childrenPadding: const EdgeInsets.only(bottom: 8),
+                title: Text('Voir les ${c.missing} cotes manquantes',
+                    style: kBody.copyWith(fontSize: 14, fontWeight: FontWeight.w600)),
+                children: [
+                  for (final l in lines.take(40))
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Text(l, style: kBody.copyWith(fontSize: 13, color: kInkVar)),
+                      ),
+                    ),
+                  if (lines.length > 40)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text('... et ${lines.length - 40} autres élèves',
+                          style: kBody.copyWith(fontSize: 13, color: kInkVar)),
+                    ),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }

@@ -200,22 +200,103 @@ List<Course> defaultCourses() => [
       Course(id: 'francais', name: 'Français', max: 50),
     ];
 
+/// Une classe : ses informations, ses cours, ses élèves et leurs cotes.
+class ClassData {
+  final String id;
+  ClassInfo info;
+  List<Course> courses;
+  List<Student> students;
+
+  /// courseId -> studentId -> [P1, P2, Ex1, P3, P4, Ex2]
+  Map<String, Map<String, List<double?>>> marks;
+  String selectedCourse;
+
+  ClassData({
+    required this.id,
+    ClassInfo? info,
+    List<Course>? courses,
+    List<Student>? students,
+    Map<String, Map<String, List<double?>>>? marks,
+    this.selectedCourse = 'religion',
+  })  : info = info ?? ClassInfo(),
+        courses = courses ?? defaultCourses(),
+        students = students ?? [],
+        marks = marks ?? {};
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'info': info.toJson(),
+        'courses': courses.map((c) => c.toJson()).toList(),
+        'students': students.map((s) => s.toJson()).toList(),
+        'marks': marks,
+        'selectedCourse': selectedCourse,
+      };
+
+  factory ClassData.fromJson(Map<String, dynamic> j, {String? fallbackId}) {
+    final info = ClassInfo.fromJson(
+        (j['info'] ?? <String, dynamic>{}) as Map<String, dynamic>);
+    final rawCourses = (j['courses'] ?? []) as List;
+    final courses =
+        rawCourses.map((e) => Course.fromJson(e as Map<String, dynamic>)).toList();
+    final students = ((j['students'] ?? []) as List)
+        .map((e) => Student.fromJson(e as Map<String, dynamic>))
+        .toList();
+    final marks = <String, Map<String, List<double?>>>{};
+    final raw = (j['marks'] ?? <String, dynamic>{}) as Map<String, dynamic>;
+    raw.forEach((cid, v) {
+      final byStudent = <String, List<double?>>{};
+      (v as Map<String, dynamic>).forEach((sid, arr) {
+        final list = (arr as List)
+            .map<double?>((x) => x == null ? null : (x as num).toDouble())
+            .toList();
+        while (list.length < 6) {
+          list.add(null);
+        }
+        byStudent[sid] = list;
+      });
+      marks[cid] = byStudent;
+    });
+    return ClassData(
+      id: (j['id'] ?? fallbackId ?? 'c1').toString(),
+      info: info,
+      // une liste de cours vide est volontaire (section sans cours pour l'instant)
+      courses: j.containsKey('courses') ? courses : defaultCourses(),
+      students: students,
+      marks: marks,
+      selectedCourse: (j['selectedCourse'] ?? 'religion').toString(),
+    );
+  }
+}
+
+/// Onglet affiché (0 Classe, 1 Cotes, 2 Bulletins, 3 Palmarès, 4 Réglages).
+final ValueNotifier<int> navIndex = ValueNotifier<int>(0);
+
 class AppState extends ChangeNotifier {
   static const String _key = 'bulletin_data_v1';
 
-  ClassInfo info = ClassInfo();
-  List<Course> courses = defaultCourses();
-  List<Student> students = [];
+  List<ClassData> classes = [ClassData(id: 'c1')];
+  String activeId = 'c1';
 
-  /// courseId -> studentId -> [P1, P2, Ex1, P3, P4, Ex2]
-  Map<String, Map<String, List<double?>>> marks = {};
-  String selectedCourse = 'religion';
-
-  /// Incremente a chaque restauration pour reinitialiser les champs de saisie.
+  /// Incremente a chaque changement de classe ou restauration pour reinitialiser les champs de saisie.
   int revision = 0;
 
   Timer? _timer;
   int _counter = 0;
+
+  ClassData get current =>
+      classes.firstWhere((c) => c.id == activeId, orElse: () => classes.first);
+
+  // La classe active se comporte comme avant : app.info, app.students, app.marks...
+  ClassInfo get info => current.info;
+  set info(ClassInfo v) => current.info = v;
+  List<Course> get courses => current.courses;
+  set courses(List<Course> v) => current.courses = v;
+  List<Student> get students => current.students;
+  set students(List<Student> v) => current.students = v;
+  Map<String, Map<String, List<double?>>> get marks => current.marks;
+  set marks(Map<String, Map<String, List<double?>>> v) => current.marks = v;
+  String get selectedCourse => current.selectedCourse;
+  set selectedCourse(String v) => current.selectedCourse = v;
 
   String newId() => '${DateTime.now().microsecondsSinceEpoch}_${_counter++}';
 
@@ -238,53 +319,50 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// Les informations de l'école sont communes à toutes les classes.
+  void _syncShared() {
+    final src = info;
+    for (final c in classes) {
+      if (identical(c, current)) continue;
+      c.info.province = src.province;
+      c.info.city = src.city;
+      c.info.commune = src.commune;
+      c.info.school = src.school;
+      c.info.code = src.code;
+      c.info.year = src.year;
+    }
+  }
+
   /// A appeler apres toute modification : notifie l'interface et enregistre.
   void changed() {
+    _syncShared();
     notifyListeners();
     _timer?.cancel();
     _timer = Timer(const Duration(milliseconds: 500), _persist);
   }
 
   Future<String> exportJson() async => jsonEncode({
-        'version': 1,
-        'info': info.toJson(),
-        'courses': courses.map((c) => c.toJson()).toList(),
-        'students': students.map((s) => s.toJson()).toList(),
-        'marks': marks,
-        'selectedCourse': selectedCourse,
+        'version': 2,
+        'activeId': activeId,
+        'classes': classes.map((c) => c.toJson()).toList(),
       });
 
+  /// Lit une sauvegarde (ancien format à une classe ou nouveau format à plusieurs classes).
   Future<void> importJson(String text) async {
     final j = jsonDecode(text) as Map<String, dynamic>;
-    final newInfo = ClassInfo.fromJson(
-        (j['info'] ?? <String, dynamic>{}) as Map<String, dynamic>);
-    var newCourses = ((j['courses'] ?? []) as List)
-        .map((e) => Course.fromJson(e as Map<String, dynamic>))
-        .toList();
-    if (newCourses.isEmpty) newCourses = defaultCourses();
-    final newStudents = ((j['students'] ?? []) as List)
-        .map((e) => Student.fromJson(e as Map<String, dynamic>))
-        .toList();
-    final newMarks = <String, Map<String, List<double?>>>{};
-    final raw = (j['marks'] ?? <String, dynamic>{}) as Map<String, dynamic>;
-    raw.forEach((cid, v) {
-      final byStudent = <String, List<double?>>{};
-      (v as Map<String, dynamic>).forEach((sid, arr) {
-        final list = (arr as List)
-            .map<double?>((x) => x == null ? null : (x as num).toDouble())
-            .toList();
-        while (list.length < 6) {
-          list.add(null);
-        }
-        byStudent[sid] = list;
-      });
-      newMarks[cid] = byStudent;
-    });
-    info = newInfo;
-    courses = newCourses;
-    students = newStudents;
-    marks = newMarks;
-    selectedCourse = (j['selectedCourse'] ?? 'religion').toString();
+    List<ClassData> list;
+    var active = 'c1';
+    if (j['classes'] is List) {
+      list = (j['classes'] as List)
+          .map((e) => ClassData.fromJson(e as Map<String, dynamic>))
+          .toList();
+      active = (j['activeId'] ?? '').toString();
+    } else {
+      list = [ClassData.fromJson(j, fallbackId: 'c1')];
+    }
+    if (list.isEmpty) list = [ClassData(id: 'c1')];
+    classes = list;
+    activeId = classes.any((c) => c.id == active) ? active : classes.first.id;
     revision++;
     notifyListeners();
   }
@@ -333,6 +411,62 @@ class AppState extends ChangeNotifier {
 
   void clearMarks() {
     marks = {};
+    revision++;
+    changed();
+  }
+
+  // --- Plusieurs classes -------------------------------------------------
+
+  void switchClass(String id) {
+    if (!classes.any((c) => c.id == id)) return;
+    activeId = id;
+    revision++;
+    notifyListeners();
+    _timer?.cancel();
+    _timer = Timer(const Duration(milliseconds: 500), _persist);
+  }
+
+  /// Crée une classe vide (ou avec les cours donnés) et la rend active.
+  void addClass({
+    required String name,
+    required String title,
+    required List<Course> courses,
+  }) {
+    final base = info;
+    final c = ClassData(
+      id: newId(),
+      info: ClassInfo(
+        province: base.province,
+        city: base.city,
+        commune: base.commune,
+        school: base.school,
+        code: base.code,
+        year: base.year,
+        className: name,
+        title: title,
+        teacher: '',
+      ),
+      courses: courses,
+    );
+    classes.add(c);
+    activeId = c.id;
+    revision++;
+    changed();
+  }
+
+  /// Ajoute une classe venant d'un import et la rend active.
+  void addImportedClass(ClassData c) {
+    classes.add(c);
+    activeId = c.id;
+    revision++;
+    changed();
+  }
+
+  void deleteCurrentClass() {
+    if (classes.length < 2) return;
+    final id = activeId;
+    classes.removeWhere((c) => c.id == id);
+    activeId = classes.first.id;
     revision++;
     changed();
   }
@@ -477,5 +611,82 @@ class Calc {
       ));
     }
     return out;
+  }
+}
+
+const List<String> kDataLabels = [
+  '1ère P.',
+  '2ème P.',
+  'Exam. S1',
+  '3ème P.',
+  '4ème P.',
+  'Exam. S2',
+];
+
+class Completion {
+  final int filled;
+  final int total;
+  const Completion(this.filled, this.total);
+  int get missing => total - filled;
+  double get ratio => total == 0 ? 1 : filled / total;
+  int get percent => (ratio * 100).floor();
+}
+
+/// Suivi de saisie : cotes attendues, saisies et manquantes.
+class Check {
+  /// Colonnes de saisie attendues pour un cours (la conduite n'a pas d'examen).
+  static List<int> columns(String courseId) =>
+      courseId == kConduct ? const [0, 1, 3, 4] : const [0, 1, 2, 3, 4, 5];
+
+  static Completion course(AppState a, String courseId) {
+    final cols = columns(courseId);
+    var filled = 0;
+    for (final s in a.students) {
+      final r = a.rowOf(courseId, s.id);
+      for (final k in cols) {
+        if (r[k] != null) filled++;
+      }
+    }
+    return Completion(filled, a.students.length * cols.length);
+  }
+
+  /// Libellés des cotes manquantes d'un élève pour un cours.
+  static List<String> missingLabels(AppState a, String courseId, Student s) {
+    final r = a.rowOf(courseId, s.id);
+    return [
+      for (final k in columns(courseId))
+        if (r[k] == null) kDataLabels[k],
+    ];
+  }
+
+  /// Identifiants des cours à contrôler : cours actifs + conduite.
+  static List<String> courseIds(AppState a) =>
+      [...a.courses.where((c) => c.active).map((c) => c.id), kConduct];
+
+  static Completion overall(AppState a) {
+    var filled = 0;
+    var total = 0;
+    for (final id in courseIds(a)) {
+      final c = course(a, id);
+      filled += c.filled;
+      total += c.total;
+    }
+    return Completion(filled, total);
+  }
+
+  static int missingForStudent(AppState a, Student s) {
+    var n = 0;
+    for (final id in courseIds(a)) {
+      n += missingLabels(a, id, s).length;
+    }
+    return n;
+  }
+
+  static String courseName(AppState a, String id) {
+    if (id == kConduct) return 'Conduite';
+    for (final c in a.courses) {
+      if (c.id == id) return c.name;
+    }
+    return id;
   }
 }
