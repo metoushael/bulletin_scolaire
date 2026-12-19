@@ -50,7 +50,7 @@ class MarksScreen extends StatelessWidget {
                         value: c.id,
                         child: Text(
                             '${c.name}  (max. ${c.max})  ·  ${Check.course(app, c.id).percent} %')),
-                  const DropdownMenuItem(
+                  DropdownMenuItem(
                       value: kConduct,
                       child: Text(
                           'Conduite  (max. 100)  ·  ${Check.course(app, kConduct).percent} %')),

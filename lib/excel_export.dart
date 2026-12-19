@@ -278,5 +278,5 @@ Future<Uint8List> buildFilledWorkbook(AppState a) async {
     out.addFile(ArchiveFile(f.name, data.length, data));
   }
   final zipped = ZipEncoder().encode(out);
-  return Uint8List.fromList(zipped!);
+  return Uint8List.fromList(zipped);
 }
